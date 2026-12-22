@@ -59,7 +59,7 @@ before(async () => {
   baseUrl = `http://127.0.0.1:${port}`;
   serverProcess = spawn(process.execPath, ["src/app.js"], {
     cwd: process.cwd(),
-    env: { ...process.env, MONGO_URI: mongo.getUri(), PORT: String(port), NODE_ENV: "test" },
+    env: { ...process.env, MONGO_URI: mongo.getUri(), PORT: String(port), NODE_ENV: "test", FRONTEND_URL: "https://allowed.example.test", CORS_ORIGIN: "" },
     stdio: "pipe",
   });
   await waitForHealth();
@@ -104,6 +104,28 @@ test("registers, logs in, saves, and reads meeting history", async () => {
   assert.equal(history.body.length, 1);
   assert.equal(history.body[0].meetingCode, "test-room");
   assert.equal(history.body[0].user_id, username);
+});
+
+test("allows configured origins, blocks others, and answers registration preflight", async () => {
+  const allowedOrigin = "https://allowed.example.test";
+  const allowed = await request("/health", { headers: { Origin: allowedOrigin } });
+  assert.equal(allowed.response.headers.get("access-control-allow-origin"), allowedOrigin);
+
+  const blocked = await request("/health", { headers: { Origin: "https://blocked.example.test" } });
+  assert.equal(blocked.response.headers.get("access-control-allow-origin"), null);
+
+  const preflight = await fetch(`${baseUrl}/api/v1/users/register`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: allowedOrigin,
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization, content-type",
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), allowedOrigin);
+  assert.match(preflight.headers.get("access-control-allow-headers"), /authorization/i);
+  assert.match(preflight.headers.get("access-control-allow-headers"), /content-type/i);
 });
 
 test("rejects non-string tokens and never returns legacy guest history", async () => {

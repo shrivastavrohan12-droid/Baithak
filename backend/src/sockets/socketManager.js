@@ -1,24 +1,9 @@
 import { Server } from "socket.io";
-import { env } from "../config/env.js";
+import { corsOptions } from "../config/cors.js";
 
 export const connectToSocket = (httpServer) => {
   const io = new Server(httpServer, {
-    cors: {
-      origin: (origin, callback) => {
-        // Allow requests with no origin, configured CORS_ORIGIN, or any localhost port in dev
-        if (
-          !origin ||
-          origin === env.FRONTEND_URL ||
-          (env.NODE_ENV !== "production" && /^http:\/\/localhost:\d+$/.test(origin))
-        ) {
-          callback(null, true);
-        } else {
-          callback(new Error("CORS blocked"));
-        }
-      },
-      methods: ["GET", "POST"],
-      credentials: true,
-    },
+    cors: corsOptions,
   });
 
   // In-memory room and message tracking

@@ -35,12 +35,19 @@ for (const envFile of envCandidates) {
   }
 }
 
+const normalizeOrigin = (origin) => origin.trim().replace(/\/+$/, "");
+const configuredOrigins = [process.env.FRONTEND_URL, process.env.CORS_ORIGIN]
+  .filter(Boolean)
+  .flatMap((origins) => origins.split(","))
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
 export const env = {
   PORT: Number(process.env.PORT) || 8000,
   MONGO_URI:
     process.env.MONGO_URI ||
     process.env.MONGODB_URI ||
     "mongodb://127.0.0.1:27017/zoom",
-  FRONTEND_URL: process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000",
+  ALLOWED_ORIGINS: configuredOrigins.length > 0 ? configuredOrigins : ["http://localhost:3000"],
   NODE_ENV: process.env.NODE_ENV || "development",
 };

@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
 import { env } from "./config/env.js";
+import { corsOptions } from "./config/cors.js";
 import { connectDB } from "./config/db.js";
 import { connectToSocket } from "./sockets/socketManager.js";
 import userRoutes from "./routes/users.routes.js";
@@ -13,28 +14,14 @@ const server = http.createServer(app);
 
 const PORT = Number(process.env.PORT) || env.PORT || 8000;
 app.set("trust proxy", 1);
+console.log("Allowed CORS origins:", env.ALLOWED_ORIGINS.join(", "));
 
 // Initialize WebRTC signaling & chat Socket.IO instance
 const io = connectToSocket(server);
 
 // Middleware
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (
-        !origin ||
-        origin === env.FRONTEND_URL ||
-        (env.NODE_ENV !== "production" && /^http:\/\/localhost:\d+$/.test(origin))
-      ) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    credentials: true,
-  })
-);
+app.use(cors(corsOptions));
+app.options("*", cors(corsOptions));
 app.use(express.json({ limit: "40kb" }));
 app.use(express.urlencoded({ limit: "40kb", extended: true }));
 
