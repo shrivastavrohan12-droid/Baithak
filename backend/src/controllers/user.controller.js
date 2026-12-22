@@ -1,101 +1,131 @@
+import crypto from "node:crypto";
+import bcrypt from "bcrypt";
 import httpStatus from "http-status";
 import { User } from "../models/user.model.js";
-import bcrypt, { hash } from "bcrypt"
-
-import crypto from "crypto"
 import { Meeting } from "../models/meeting.model.js";
-const login = async (req, res) => {
 
-    const { username, password } = req.body;
+export const register = async (req, res) => {
+  const { name, username, password } = req.body || {};
 
-    if (!username || !password) {
-        return res.status(400).json({ message: "Please Provide" })
+  if (!name?.trim() || !username?.trim() || !password || password.length < 6) {
+    return res.status(httpStatus.BAD_REQUEST).json({
+      message: "Name, username, and password (at least 6 characters) are required.",
+    });
+  }
+
+  try {
+    const trimmedUsername = username.trim().toLowerCase();
+    const existingUser = await User.findOne({ username: trimmedUsername });
+    if (existingUser) {
+      return res.status(httpStatus.CONFLICT).json({ message: "User already exists" });
     }
 
-    try {
-        const user = await User.findOne({ username });
-        if (!user) {
-            return res.status(httpStatus.NOT_FOUND).json({ message: "User Not Found" })
-        }
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const newUser = new User({
+      name: name.trim(),
+      username: trimmedUsername,
+      password: hashedPassword,
+    });
 
+    await newUser.save();
+    return res.status(httpStatus.CREATED).json({ message: "User Registered" });
+  } catch (error) {
+    console.error("Register error:", error.message);
+    return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({
+      message: "Unable to register right now",
+      error: error.message,
+    });
+  }
+};
 
-        let isPasswordCorrect = await bcrypt.compare(password, user.password)
+export const login = async (req, res) => {
+  const { username, password } = req.body || {};
 
-        if (isPasswordCorrect) {
-            let token = crypto.randomBytes(20).toString("hex");
+  if (!username?.trim() || !password) {
+    return res.status(httpStatus.BAD_REQUEST).json({
+      message: "Username and password are required.",
+    });
+  }
 
-            user.token = token;
-            await user.save();
-            return res.status(httpStatus.OK).json({ token: token })
-        } else {
-            return res.status(httpStatus.UNAUTHORIZED).json({ message: "Invalid Username or password" })
-        }
-
-    } catch (e) {
-        return res.status(500).json({ message: `Something went wrong ${e}` })
-    }
-}
-
-
-const register = async (req, res) => {
-    const { name, username, password } = req.body;
-
-
-    try {
-        const existingUser = await User.findOne({ username });
-        if (existingUser) {
-            return res.status(httpStatus.FOUND).json({ message: "User already exists" });
-        }
-
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        const newUser = new User({
-            name: name,
-            username: username,
-            password: hashedPassword
-        });
-
-        await newUser.save();
-
-        res.status(httpStatus.CREATED).json({ message: "User Registered" })
-
-    } catch (e) {
-        res.json({ message: `Something went wrong ${e}` })
+  try {
+    const trimmedUsername = username.trim().toLowerCase();
+    const user = await User.findOne({ username: trimmedUsername });
+    if (!user) {
+      return res.status(httpStatus.NOT_FOUND).json({ message: "User Not Found" });
     }
 
-}
-
-
-const getUserHistory = async (req, res) => {
-    const { token } = req.query;
-
-    try {
-        const user = await User.findOne({ token: token });
-        const meetings = await Meeting.find({ user_id: user.username })
-        res.json(meetings)
-    } catch (e) {
-        res.json({ message: `Something went wrong ${e}` })
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(httpStatus.UNAUTHORIZED).json({ message: "Invalid Username or password" });
     }
-}
 
-const addToHistory = async (req, res) => {
-    const { token, meeting_code } = req.body;
+    const token = crypto.randomBytes(24).toString("hex");
+    user.token = token;
+    await user.save();
 
-    try {
-        const user = await User.findOne({ token: token });
+    return res.status(httpStatus.OK).json({ token });
+  } catch (error) {
+    console.error("Login error:", error.message);
+    return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({
+      message: "Unable to log in right now",
+      error: error.message,
+    });
+  }
+};
 
-        const newMeeting = new Meeting({
-            user_id: user.username,
-            meetingCode: meeting_code
-        })
+export const addToHistory = async (req, res) => {
+  const { token, meeting_code, meetingCode } = req.body || {};
+  const code = (meeting_code || meetingCode || "").trim();
 
-        await newMeeting.save();
+  if (!code) {
+    return res.status(httpStatus.BAD_REQUEST).json({ message: "Meeting code is required." });
+  }
 
-        res.status(httpStatus.CREATED).json({ message: "Added code to history" })
-    } catch (e) {
-        res.json({ message: `Something went wrong ${e}` })
+  try {
+    let userId = "guest";
+    if (token) {
+      const user = await User.findOne({ token });
+      if (user) {
+        userId = user.username;
+      }
     }
-}
 
+    const newMeeting = new Meeting({
+      user_id: userId,
+      meetingCode: code,
+      date: new Date(),
+    });
 
-export { login, register, getUserHistory, addToHistory }
+    await newMeeting.save();
+    return res.status(httpStatus.CREATED).json({ message: "Meeting saved to history." });
+  } catch (error) {
+    console.error("Add history error:", error.message);
+    return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({
+      message: "Unable to save meeting history.",
+      error: error.message,
+    });
+  }
+};
+
+export const getUserHistory = async (req, res) => {
+  const { token } = req.query || {};
+
+  if (!token) {
+    // Always return an array to prevent meetings.map crashes
+    return res.status(httpStatus.OK).json([]);
+  }
+
+  try {
+    const user = await User.findOne({ token });
+    if (!user) {
+      return res.status(httpStatus.OK).json([]);
+    }
+
+    const meetings = await Meeting.find({ user_id: user.username }).sort({ date: -1 });
+    return res.status(httpStatus.OK).json(Array.isArray(meetings) ? meetings : []);
+  } catch (error) {
+    console.error("Get history error:", error.message);
+    // Guarantees empty array fallback on unexpected server error
+    return res.status(httpStatus.OK).json([]);
+  }
+};

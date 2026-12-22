@@ -1,76 +1,96 @@
-import React, { useContext, useState } from 'react'
-import withAuth from '../utils/withAuth'
-import { useNavigate } from 'react-router-dom'
+import React, { useContext, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Alert, Button, IconButton, TextField } from "@mui/material";
+import RestoreIcon from "@mui/icons-material/Restore";
+import withAuth from "../utils/withAuth";
+import { AuthContext } from "../contexts/AuthContext";
 import "../App.css";
-import { Button, IconButton, TextField } from '@mui/material';
-import RestoreIcon from '@mui/icons-material/Restore';
-import { AuthContext } from '../contexts/AuthContext';
 
 function HomeComponent() {
+  const navigate = useNavigate();
+  const [meetingCode, setMeetingCode] = useState("");
+  const [error, setError] = useState("");
+  const { addToUserHistory, logout } = useContext(AuthContext);
 
-
-    let navigate = useNavigate();
-    const [meetingCode, setMeetingCode] = useState("");
-
-
-    const {addToUserHistory} = useContext(AuthContext);
-    let handleJoinVideoCall = async () => {
-        await addToUserHistory(meetingCode)
-        navigate(`/${meetingCode}`)
+  const handleJoinVideoCall = async () => {
+    const code = meetingCode.trim();
+    if (!code) {
+      setError("Please enter a meeting code to join.");
+      return;
     }
 
-    return (
-        <>
+    try {
+      await addToUserHistory(code);
+      navigate(`/${encodeURIComponent(code)}`);
+    } catch (err) {
+      // Even if saving history fails, proceed to call or notify user
+      setError(err.response?.data?.message || "Unable to save meeting history.");
+      navigate(`/${encodeURIComponent(code)}`);
+    }
+  };
 
-            <div className="navBar">
+  return (
+    <>
+      <nav className="navBar">
+        <div className="homeNavActions">
+          <h2>Zoom Video Call</h2>
+        </div>
 
-                <div style={{ display: "flex", alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <IconButton
+            onClick={() => navigate("/history")}
+            title="Meeting History"
+            color="primary"
+          >
+            <RestoreIcon />
+          </IconButton>
+          <span style={{ cursor: "pointer" }} onClick={() => navigate("/history")}>
+            History
+          </span>
 
-                    <h2>Apna Video Call</h2>
-                </div>
+          <Button variant="outlined" color="error" size="small" onClick={logout} sx={{ ml: 2 }}>
+            Logout
+          </Button>
+        </div>
+      </nav>
 
-                <div style={{ display: "flex", alignItems: "center" }}>
-                    <IconButton onClick={
-                        () => {
-                            navigate("/history")
-                        }
-                    }>
-                        <RestoreIcon />
-                    </IconButton>
-                    <p>History</p>
+      <main className="meetContainer">
+        <div className="leftPanel">
+          <div>
+            <h2>Providing Quality Video Call Just Like Quality Education</h2>
 
-                    <Button onClick={() => {
-                        localStorage.removeItem("token")
-                        navigate("/auth")
-                    }}>
-                        Logout
-                    </Button>
-                </div>
-
-
+            <div className="meetingJoinForm">
+              <TextField
+                value={meetingCode}
+                onChange={(e) => {
+                  setMeetingCode(e.target.value);
+                  setError("");
+                }}
+                label="Meeting Code"
+                variant="outlined"
+                placeholder="Enter meeting code"
+                size="small"
+                onKeyDown={(e) => e.key === "Enter" && handleJoinVideoCall()}
+              />
+              <Button onClick={handleJoinVideoCall} variant="contained" color="primary">
+                Join
+              </Button>
             </div>
 
+            {error && (
+              <Alert severity="error" sx={{ mt: 2 }}>
+                {error}
+              </Alert>
+            )}
+          </div>
+        </div>
 
-            <div className="meetContainer">
-                <div className="leftPanel">
-                    <div>
-                        <h2>Providing Quality Video Call Just Like Quality Education</h2>
-
-                        <div style={{ display: 'flex', gap: "10px" }}>
-
-                            <TextField onChange={e => setMeetingCode(e.target.value)} id="outlined-basic" label="Meeting Code" variant="outlined" />
-                            <Button onClick={handleJoinVideoCall} variant='contained'>Join</Button>
-
-                        </div>
-                    </div>
-                </div>
-                <div className='rightPanel'>
-                    <img srcSet='/logo3.png' alt="" />
-                </div>
-            </div>
-        </>
-    )
+        <div className="rightPanel">
+          <img src="/logo3.png" alt="Video meeting illustration" />
+        </div>
+      </main>
+    </>
+  );
 }
 
-
-export default withAuth(HomeComponent)
+export default withAuth(HomeComponent);

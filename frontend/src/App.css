@@ -1,96 +1,185 @@
 .landingPageContainer {
-  width: 100vw;
-  height: 100vh;
-  background: url("/public/background.png");
+  min-height: 100dvh;
+  overflow: hidden;
+  background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
-  color: white;
+  color: #fff;
 }
-
-.landingPageContainer nav {
-  padding-inline: 1.2rem;
-  padding-block: 1.6rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-}
-
-.landingPageContainer nav h2 {
-  font-size: 1.8rem;
-  font-weight: 500;
-}
-
-.landingPageContainer nav .navlist {
-  display: flex;
-  gap: 1.6rem;
-  cursor: pointer;
-
-}
-
-.landingMainContainer {
-  display: flex;
-  justify-content: space-between;
-  padding-inline: 3rem;
-  height: 80vh;
-  align-items: center;
-}
-
-.landingMainContainer>div:nth-child(1) {
-  font-size: 2.2rem;
-}
-
-.landingMainContainer>div:nth-child(1) div[role='button'] {
-  background: #D97500;
-  width: fit-content;
-  padding: 1rem;
-  border-radius: 20px;
-  margin-top: 1.9rem;
-}
-
-.landingMainContainer>div:nth-child(1) div[role='button'] a {
-  text-decoration: none;
-  color: white;
-  font-size: 1.7rem;
-}
-
-.landingMainContainer>div:nth-child(2) img {
-  height: 70vh;
-  width: auto;
-}
-
+.landingPageContainer nav,
 .navBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-inline: 20px;
-  text-align: center;
-
+  gap: 16px;
+  width: min(1200px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: clamp(16px, 3vw, 28px) 0;
 }
-.meetContainer {
-  display: flex;
-  padding-inline: 20px;
-  height: 80vh;
-  gap: 10vw;
-  justify-content: center;
+.landingPageContainer nav h2,
+.navBar h2 {
+  margin: 0;
+  font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+  font-weight: 600;
 }
-
-
-
-.leftPanel {
-  height: 100%;
+.landingPageContainer nav .navlist,
+.homeNavActions {
   display: flex;
   align-items: center;
-
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: clamp(10px, 2vw, 24px);
 }
-
+.landingPageContainer nav .navlist p,
+.homeNavActions p {
+  margin: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.landingPageContainer [role="button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #d97500;
+  cursor: pointer;
+}
+.landingPageContainer [role="button"] a {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.landingMainContainer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.8fr);
+  align-items: center;
+  gap: clamp(24px, 7vw, 96px);
+  width: min(1200px, calc(100% - 48px));
+  min-height: calc(100dvh - 88px);
+  margin: 0 auto;
+  padding: 32px 0 56px;
+}
+.landingMainContainer > div:first-child {
+  min-width: 0;
+}
+.landingMainContainer h1 {
+  max-width: 14ch;
+  margin: 0;
+  font-size: clamp(2.25rem, 6vw, 4.75rem);
+  line-height: 1.05;
+}
+.landingMainContainer p {
+  margin: 18px 0 0;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  line-height: 1.6;
+}
+.landingMainContainer > div:first-child > div[role="button"] {
+  width: fit-content;
+  margin-top: 28px;
+}
+.landingMainContainer > div:nth-child(2),
 .rightPanel {
   display: flex;
-  align-items: center;
+  justify-content: center;
 }
-
+.landingMainContainer > div:nth-child(2) img {
+  display: block;
+  width: min(100%, 470px);
+  max-height: 68dvh;
+  height: auto;
+  object-fit: contain;
+}
+.navBar {
+  color: #101828;
+}
+.meetContainer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.8fr);
+  align-items: center;
+  gap: clamp(24px, 7vw, 96px);
+  width: min(1120px, calc(100% - 48px));
+  min-height: calc(100dvh - 96px);
+  margin: 0 auto;
+  padding: 32px 0 56px;
+}
+.leftPanel {
+  min-width: 0;
+}
+.leftPanel h2 {
+  margin: 0;
+  font-size: clamp(1.8rem, 4vw, 3.2rem);
+  line-height: 1.15;
+}
+.meetingJoinForm {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 28px;
+}
+.meetingJoinForm .MuiTextField-root {
+  flex: 1 1 230px;
+}
+.meetingJoinForm .MuiButton-root {
+  min-height: 56px;
+  padding-inline: 24px;
+}
 .rightPanel > img {
-  width: 30vw;
+  display: block;
+  width: min(100%, 390px);
   height: auto;
   border-radius: 20px;
+}
+.historyPage {
+  width: min(760px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 20px 0 48px;
+}
+.historyPage .MuiCard-root {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .landingPageContainer nav,
+  .navBar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .landingPageContainer nav .navlist,
+  .homeNavActions {
+    justify-content: flex-start;
+  }
+  .landingMainContainer,
+  .meetContainer {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    padding-top: 24px;
+  }
+  .landingMainContainer > div:nth-child(2) {
+    order: -1;
+  }
+  .landingMainContainer > div:nth-child(2) img {
+    max-height: 42dvh;
+  }
+  .rightPanel {
+    display: none;
+  }
+}
+@media (max-width: 460px) {
+  .landingPageContainer nav,
+  .navBar,
+  .landingMainContainer,
+  .meetContainer {
+    width: calc(100% - 28px);
+  }
+  .landingPageContainer nav .navlist,
+  .homeNavActions {
+    gap: 12px;
+  }
+  .meetingJoinForm {
+    flex-direction: column;
+  }
+  .meetingJoinForm .MuiButton-root {
+    width: 100%;
+  }
 }

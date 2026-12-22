@@ -1,98 +1,56 @@
-import axios from "axios";
-import httpStatus from "http-status";
-import { createContext, useContext, useState } from "react";
+import React, { createContext, useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import server from "../environment";
-
+import {
+  registerUser,
+  loginUser,
+  fetchUserHistory,
+  addUserHistory,
+} from "../api/userApi";
 
 export const AuthContext = createContext({});
 
-const client = axios.create({
-    baseURL: `${server}/api/v1/users`
-})
-
-
 export const AuthProvider = ({ children }) => {
+  const [userData, setUserData] = useState({});
+  const navigate = useNavigate();
 
-    const authContext = useContext(AuthContext);
+  const handleRegister = async (name, username, password) => {
+    return await registerUser(name, username, password);
+  };
 
-
-    const [userData, setUserData] = useState(authContext);
-
-
-    const router = useNavigate();
-
-    const handleRegister = async (name, username, password) => {
-        try {
-            let request = await client.post("/register", {
-                name: name,
-                username: username,
-                password: password
-            })
-
-
-            if (request.status === httpStatus.CREATED) {
-                return request.data.message;
-            }
-        } catch (err) {
-            throw err;
-        }
+  const handleLogin = async (username, password) => {
+    const data = await loginUser(username, password);
+    if (data?.token) {
+      localStorage.setItem("token", data.token);
+      navigate("/home");
     }
+    return data;
+  };
 
-    const handleLogin = async (username, password) => {
-        try {
-            let request = await client.post("/login", {
-                username: username,
-                password: password
-            });
+  const getHistoryOfUser = useCallback(async () => {
+    const token = localStorage.getItem("token");
+    if (!token) return [];
+    return await fetchUserHistory(token);
+  }, []);
 
-            console.log(username, password)
-            console.log(request.data)
+  const addToUserHistory = async (meetingCode) => {
+    const token = localStorage.getItem("token");
+    return await addUserHistory(token, meetingCode);
+  };
 
-            if (request.status === httpStatus.OK) {
-                localStorage.setItem("token", request.data.token);
-                router("/home")
-            }
-        } catch (err) {
-            throw err;
-        }
-    }
+  const logout = () => {
+    localStorage.removeItem("token");
+    navigate("/auth");
+  };
 
-    const getHistoryOfUser = async () => {
-        try {
-            let request = await client.get("/get_all_activity", {
-                params: {
-                    token: localStorage.getItem("token")
-                }
-            });
-            return request.data
-        } catch
-         (err) {
-            throw err;
-        }
-    }
+  const value = {
+    userData,
+    setUserData,
+    handleRegister,
+    handleLogin,
+    getHistoryOfUser,
+    addToUserHistory,
+    logout,
+  };
 
-    const addToUserHistory = async (meetingCode) => {
-        try {
-            let request = await client.post("/add_to_activity", {
-                token: localStorage.getItem("token"),
-                meeting_code: meetingCode
-            });
-            return request
-        } catch (e) {
-            throw e;
-        }
-    }
-
-
-    const data = {
-        userData, setUserData, addToUserHistory, getHistoryOfUser, handleRegister, handleLogin
-    }
-
-    return (
-        <AuthContext.Provider value={data}>
-            {children}
-        </AuthContext.Provider>
-    )
-
-}
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
