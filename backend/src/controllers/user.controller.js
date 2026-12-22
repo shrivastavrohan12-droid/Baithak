@@ -1,13 +1,37 @@
 import crypto from "node:crypto";
 import bcrypt from "bcrypt";
 import httpStatus from "http-status";
+import mongoose from "mongoose";
 import { User } from "../models/user.model.js";
 import { Meeting } from "../models/meeting.model.js";
+
+const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+const getBearerToken = (req) => {
+  const authorization = req.get("authorization");
+  const match = typeof authorization === "string" && authorization.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : null;
+};
+const findSessionUser = async (req) => {
+  const token = getBearerToken(req);
+  if (!token) return null;
+  return User.findOne({
+    tokenHash: hashToken(token),
+    tokenExpiresAt: mongoose.trusted({ $gt: new Date() }),
+  });
+};
 
 export const register = async (req, res) => {
   const { name, username, password } = req.body || {};
 
-  if (!name?.trim() || !username?.trim() || !password || password.length < 6) {
+  if (
+    typeof name !== "string" ||
+    typeof username !== "string" ||
+    typeof password !== "string" ||
+    !name.trim() ||
+    !username.trim() ||
+    password.length < 6
+  ) {
     return res.status(httpStatus.BAD_REQUEST).json({
       message: "Name, username, and password (at least 6 characters) are required.",
     });
@@ -15,6 +39,9 @@ export const register = async (req, res) => {
 
   try {
     const trimmedUsername = username.trim().toLowerCase();
+    if (trimmedUsername === "guest") {
+      return res.status(httpStatus.BAD_REQUEST).json({ message: "That username is reserved." });
+    }
     const existingUser = await User.findOne({ username: trimmedUsername });
     if (existingUser) {
       return res.status(httpStatus.CONFLICT).json({ message: "User already exists" });
@@ -33,7 +60,6 @@ export const register = async (req, res) => {
     console.error("Register error:", error.message);
     return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({
       message: "Unable to register right now",
-      error: error.message,
     });
   }
 };
@@ -41,7 +67,12 @@ export const register = async (req, res) => {
 export const login = async (req, res) => {
   const { username, password } = req.body || {};
 
-  if (!username?.trim() || !password) {
+  if (
+    typeof username !== "string" ||
+    typeof password !== "string" ||
+    !username.trim() ||
+    !password
+  ) {
     return res.status(httpStatus.BAD_REQUEST).json({
       message: "Username and password are required.",
     });
@@ -51,16 +82,17 @@ export const login = async (req, res) => {
     const trimmedUsername = username.trim().toLowerCase();
     const user = await User.findOne({ username: trimmedUsername });
     if (!user) {
-      return res.status(httpStatus.NOT_FOUND).json({ message: "User Not Found" });
+      return res.status(httpStatus.UNAUTHORIZED).json({ message: "Invalid username or password" });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(httpStatus.UNAUTHORIZED).json({ message: "Invalid Username or password" });
+      return res.status(httpStatus.UNAUTHORIZED).json({ message: "Invalid username or password" });
     }
 
     const token = crypto.randomBytes(24).toString("hex");
-    user.token = token;
+    user.tokenHash = hashToken(token);
+    user.tokenExpiresAt = new Date(Date.now() + SESSION_DURATION_MS);
     await user.save();
 
     return res.status(httpStatus.OK).json({ token });
@@ -68,30 +100,27 @@ export const login = async (req, res) => {
     console.error("Login error:", error.message);
     return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({
       message: "Unable to log in right now",
-      error: error.message,
     });
   }
 };
 
 export const addToHistory = async (req, res) => {
-  const { token, meeting_code, meetingCode } = req.body || {};
-  const code = (meeting_code || meetingCode || "").trim();
+  const { meeting_code, meetingCode } = req.body || {};
+  const codeInput = typeof meeting_code === "string" ? meeting_code : meetingCode;
 
-  if (!code) {
+  if (typeof codeInput !== "string" || !codeInput.trim()) {
     return res.status(httpStatus.BAD_REQUEST).json({ message: "Meeting code is required." });
   }
+  const code = codeInput.trim();
 
   try {
-    let userId = "guest";
-    if (token) {
-      const user = await User.findOne({ token });
-      if (user) {
-        userId = user.username;
-      }
+    const user = await findSessionUser(req);
+    if (!user || user.username === "guest") {
+      return res.status(httpStatus.UNAUTHORIZED).json({ message: "Authentication is required." });
     }
 
     const newMeeting = new Meeting({
-      user_id: userId,
+      user_id: user.username,
       meetingCode: code,
       date: new Date(),
     });
@@ -102,22 +131,14 @@ export const addToHistory = async (req, res) => {
     console.error("Add history error:", error.message);
     return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({
       message: "Unable to save meeting history.",
-      error: error.message,
     });
   }
 };
 
 export const getUserHistory = async (req, res) => {
-  const { token } = req.query || {};
-
-  if (!token) {
-    // Always return an array to prevent meetings.map crashes
-    return res.status(httpStatus.OK).json([]);
-  }
-
   try {
-    const user = await User.findOne({ token });
-    if (!user) {
+    const user = await findSessionUser(req);
+    if (!user || user.username === "guest") {
       return res.status(httpStatus.OK).json([]);
     }
 
@@ -125,7 +146,31 @@ export const getUserHistory = async (req, res) => {
     return res.status(httpStatus.OK).json(Array.isArray(meetings) ? meetings : []);
   } catch (error) {
     console.error("Get history error:", error.message);
-    // Guarantees empty array fallback on unexpected server error
     return res.status(httpStatus.OK).json([]);
+  }
+};
+
+export const getMe = async (req, res) => {
+  try {
+    const user = await findSessionUser(req);
+    if (!user || user.username === "guest") return res.status(httpStatus.UNAUTHORIZED).json({ message: "Authentication is required." });
+    return res.status(httpStatus.OK).json({ name: user.name, username: user.username });
+  } catch (error) {
+    console.error("Get me error:", error.message);
+    return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: "Unable to verify session." });
+  }
+};
+
+export const logout = async (req, res) => {
+  try {
+    const user = await findSessionUser(req);
+    if (!user) return res.status(httpStatus.UNAUTHORIZED).json({ message: "Authentication is required." });
+    user.tokenHash = "";
+    user.tokenExpiresAt = null;
+    await user.save();
+    return res.status(httpStatus.OK).json({ message: "Logged out" });
+  } catch (error) {
+    console.error("Logout error:", error.message);
+    return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: "Unable to log out." });
   }
 };

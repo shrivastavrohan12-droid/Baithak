@@ -16,6 +16,7 @@ export default function VideoMeet() {
   const navigate = useNavigate();
   const [inLobby, setInLobby] = useState(true);
   const [username, setUsername] = useState("");
+  const [connectionError, setConnectionError] = useState("");
 
   const socketRef = useRef(null);
 
@@ -76,11 +77,12 @@ export default function VideoMeet() {
 
     socket.on("connect", () => {
       const roomPath = meetingCode || window.location.pathname;
-      socket.emit("join-call", roomPath);
+      socket.emit("join-call", roomPath, username);
     });
 
-    socket.on("user-joined", (joinedId, clients) => {
-      handleUserJoined(joinedId, clients, socket, localStreamRef.current);
+    socket.on("connect_error", () => setConnectionError("Unable to reach the meeting server. Check your connection and try again."));
+    socket.on("user-joined", (joinedId, clients, displayName, memberNames) => {
+      handleUserJoined(joinedId, clients, socket, localStreamRef.current, displayName, memberNames);
     });
 
     socket.on("signal", (fromId, payload) => {
@@ -134,6 +136,7 @@ export default function VideoMeet() {
           <span>⚠️ {mediaError}</span>
         </div>
       )}
+      {connectionError && <div className={styles.cameraWarningBanner}>{connectionError}</div>}
 
       {showChat && (
         <ChatPanel
@@ -172,7 +175,7 @@ export default function VideoMeet() {
             key={item.socketId}
             stream={item.stream}
             isLocal={false}
-            label={`Participant (${item.socketId.slice(0, 5)})`}
+            label={item.displayName || "Participant"}
           />
         ))}
       </div>

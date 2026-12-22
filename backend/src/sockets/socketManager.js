@@ -9,7 +9,7 @@ export const connectToSocket = (httpServer) => {
         if (
           !origin ||
           origin === env.CORS_ORIGIN ||
-          /^http:\/\/localhost:\d+$/.test(origin)
+          (env.NODE_ENV !== "production" && /^http:\/\/localhost:\d+$/.test(origin))
         ) {
           callback(null, true);
         } else {
@@ -25,11 +25,23 @@ export const connectToSocket = (httpServer) => {
   const rooms = new Map(); // roomName -> Set<socketId>
   const roomMessages = new Map(); // roomName -> Array<{ sender, data, socketId, time }>
   const socketRoomMap = new Map(); // socketId -> roomName
+  const isValidRoom = (room) => typeof room === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(room) && !["home", "auth", "history"].includes(room.toLowerCase());
 
   io.on("connection", (socket) => {
-    socket.on("join-call", (rawPath) => {
-      const room = (rawPath || "").trim();
-      if (!room) return;
+    socket.on("join-call", (rawPath, rawName) => {
+      if (typeof rawPath !== "string") return;
+      const room = rawPath.trim();
+      if (!isValidRoom(room)) return;
+      const displayName = typeof rawName === "string" && rawName.trim() ? rawName.trim().slice(0, 50) : "Participant";
+      socket.data.displayName = displayName;
+
+      const previousRoom = socketRoomMap.get(socket.id);
+      if (previousRoom && previousRoom !== room) {
+        const previousMembers = rooms.get(previousRoom);
+        previousMembers?.delete(socket.id);
+        previousMembers?.forEach((memberId) => io.to(memberId).emit("user-left", socket.id));
+        if (previousMembers?.size === 0) { rooms.delete(previousRoom); roomMessages.delete(previousRoom); }
+      }
 
       if (!rooms.has(room)) {
         rooms.set(room, new Set());
@@ -41,10 +53,11 @@ export const connectToSocket = (httpServer) => {
       socketRoomMap.set(socket.id, room);
 
       const membersList = Array.from(roomMembers);
+      const memberNames = Object.fromEntries(membersList.map((memberId) => [memberId, io.sockets.sockets.get(memberId)?.data.displayName || "Participant"]));
 
       // Notify all members in the room that a user joined
       membersList.forEach((memberId) => {
-        io.to(memberId).emit("user-joined", socket.id, membersList);
+        io.to(memberId).emit("user-joined", socket.id, membersList, displayName, memberNames);
       });
 
       // Send chat history to the newly connected user
@@ -55,7 +68,8 @@ export const connectToSocket = (httpServer) => {
     });
 
     socket.on("signal", (toId, signalData) => {
-      if (toId && signalData) {
+      const room = socketRoomMap.get(socket.id);
+      if (room && toId && signalData && rooms.get(room)?.has(toId)) {
         io.to(toId).emit("signal", socket.id, signalData);
       }
     });
@@ -63,6 +77,13 @@ export const connectToSocket = (httpServer) => {
     socket.on("chat-message", (data, sender) => {
       const room = socketRoomMap.get(socket.id);
       if (!room || !rooms.has(room)) return;
+      if (typeof data !== "string" || data.length === 0 || data.length > 1000) return;
+      if (typeof sender !== "string" || sender.length === 0 || sender.length > 50) return;
+      const now = Date.now();
+      const recentMessages = socket.data.chatTimestamps || [];
+      socket.data.chatTimestamps = recentMessages.filter((time) => now - time < 10000);
+      if (socket.data.chatTimestamps.length >= 10) return;
+      socket.data.chatTimestamps.push(now);
 
       const messageObj = {
         sender: sender || "Anonymous",
@@ -74,6 +95,7 @@ export const connectToSocket = (httpServer) => {
       const messagesList = roomMessages.get(room);
       if (messagesList) {
         messagesList.push(messageObj);
+        if (messagesList.length > 100) messagesList.shift();
       }
 
       const roomMembers = rooms.get(room);

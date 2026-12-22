@@ -12,9 +12,7 @@ export const loginUser = async (username, password) => {
 
 export const fetchUserHistory = async (token) => {
   try {
-    const response = await apiClient.get("/get_all_activity", {
-      params: { token },
-    });
+    const response = await apiClient.get("/get_all_activity", { headers: { Authorization: `Bearer ${token}` } });
     return Array.isArray(response.data) ? response.data : [];
   } catch (error) {
     console.error("Fetch history API error:", error.message);
@@ -23,9 +21,9 @@ export const fetchUserHistory = async (token) => {
 };
 
 export const addUserHistory = async (token, meetingCode) => {
-  const response = await apiClient.post("/add_to_activity", {
-    token,
-    meeting_code: meetingCode,
-  });
+  const response = await apiClient.post("/add_to_activity", { meeting_code: meetingCode }, { headers: { Authorization: `Bearer ${token}` } });
   return response.data;
 };
+
+export const getCurrentUser = async (token) => (await apiClient.get("/me", { headers: { Authorization: `Bearer ${token}` } })).data;
+export const logoutUser = async (token) => apiClient.post("/logout", {}, { headers: { Authorization: `Bearer ${token}` } });

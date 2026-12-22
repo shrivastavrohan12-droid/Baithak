@@ -1,15 +1,14 @@
 import { useState, useRef, useCallback } from "react";
 
-const PEER_CONFIG = {
-  iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-};
+const turnUrl = process.env.REACT_APP_TURN_URL;
+const PEER_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...(turnUrl ? [{ urls: turnUrl, username: process.env.REACT_APP_TURN_USERNAME, credential: process.env.REACT_APP_TURN_CREDENTIAL }] : [])] };
 
 export const useWebRTC = () => {
   const peersRef = useRef({});
   const iceCandidatesQueueRef = useRef({});
   const [videos, setVideos] = useState([]);
 
-  const createPeer = useCallback((peerId, socket, localStream) => {
+  const createPeer = useCallback((peerId, socket, localStream, displayName = "Participant") => {
     if (!peerId || peerId === socket?.id || peersRef.current[peerId]) {
       return peersRef.current[peerId];
     }
@@ -48,7 +47,7 @@ export const useWebRTC = () => {
             v.socketId === peerId ? { ...v, stream: remoteStream } : v
           );
         }
-        return [...prev, { socketId: peerId, stream: remoteStream }];
+        return [...prev, { socketId: peerId, stream: remoteStream, displayName }];
       });
     };
 
@@ -102,10 +101,10 @@ export const useWebRTC = () => {
   );
 
   const handleUserJoined = useCallback(
-    async (joinedId, clients, socket, localStream) => {
+    async (joinedId, clients, socket, localStream, _displayName, memberNames = {}) => {
       clients.forEach((clientId) => {
         if (clientId !== socket?.id) {
-          createPeer(clientId, socket, localStream);
+          createPeer(clientId, socket, localStream, memberNames[clientId]);
         }
       });
 

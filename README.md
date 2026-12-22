@@ -82,7 +82,12 @@ cp frontend/.env.example frontend/.env
 Default configuration (`frontend/.env`):
 ```env
 REACT_APP_SERVER_URL=http://localhost:8000
+REACT_APP_TURN_URL=
+REACT_APP_TURN_USERNAME=
+REACT_APP_TURN_CREDENTIAL=
 ```
+
+TURN credentials are bundled into the browser application and are therefore visible to users. Use short-lived, restricted credentials only.
 
 ---
 
@@ -119,6 +124,15 @@ cd frontend
 npm start
 ```
 *The client app opens in your browser at `http://localhost:3000`.*
+
+### Tests
+
+```bash
+cd backend
+npm test
+```
+
+Tests use a temporary local MongoDB instance through `mongodb-memory-server`; they do not connect to a real database.
 
 ---
 

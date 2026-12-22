@@ -5,6 +5,7 @@ import {
   loginUser,
   fetchUserHistory,
   addUserHistory,
+  logoutUser,
 } from "../api/userApi";
 
 export const AuthContext = createContext({});
@@ -37,7 +38,11 @@ export const AuthProvider = ({ children }) => {
     return await addUserHistory(token, meetingCode);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      try { await logoutUser(token); } catch (error) { console.error("Logout API error:", error.message); }
+    }
     localStorage.removeItem("token");
     navigate("/auth");
   };

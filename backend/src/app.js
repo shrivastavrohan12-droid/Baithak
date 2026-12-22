@@ -23,7 +23,7 @@ app.use(
       if (
         !origin ||
         origin === env.CORS_ORIGIN ||
-        /^http:\/\/localhost:\d+$/.test(origin)
+        (env.NODE_ENV !== "production" && /^http:\/\/localhost:\d+$/.test(origin))
       ) {
         callback(null, true);
       } else {

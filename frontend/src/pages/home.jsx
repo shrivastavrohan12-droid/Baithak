@@ -14,6 +14,7 @@ function HomeComponent() {
 
   const handleJoinVideoCall = async () => {
     const code = meetingCode.trim();
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(code) || ["home", "auth", "history"].includes(code.toLowerCase())) return;
     if (!code) {
       setError("Please enter a meeting code to join.");
       return;
