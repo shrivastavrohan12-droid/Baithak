@@ -12,6 +12,7 @@ const app = express();
 const server = http.createServer(app);
 
 const PORT = Number(process.env.PORT) || env.PORT || 8000;
+app.set("trust proxy", 1);
 
 // Initialize WebRTC signaling & chat Socket.IO instance
 const io = connectToSocket(server);
@@ -22,7 +23,7 @@ app.use(
     origin: (origin, callback) => {
       if (
         !origin ||
-        origin === env.CORS_ORIGIN ||
+        origin === env.FRONTEND_URL ||
         (env.NODE_ENV !== "production" && /^http:\/\/localhost:\d+$/.test(origin))
       ) {
         callback(null, true);

@@ -8,7 +8,7 @@ export const connectToSocket = (httpServer) => {
         // Allow requests with no origin, configured CORS_ORIGIN, or any localhost port in dev
         if (
           !origin ||
-          origin === env.CORS_ORIGIN ||
+          origin === env.FRONTEND_URL ||
           (env.NODE_ENV !== "production" && /^http:\/\/localhost:\d+$/.test(origin))
         ) {
           callback(null, true);
