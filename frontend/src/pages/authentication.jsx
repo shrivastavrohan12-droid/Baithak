@@ -72,7 +72,7 @@ export default function Authentication() {
 
   return (
     <ThemeProvider theme={theme}>
-      <Grid container component="main" sx={{ minHeight: "100vh" }}>
+      <Grid container component="main" sx={{ minHeight: "100dvh" }}>
         <CssBaseline />
         <Grid
           item

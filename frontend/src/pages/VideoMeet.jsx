@@ -19,6 +19,7 @@ export default function VideoMeet() {
   const [connectionError, setConnectionError] = useState("");
 
   const socketRef = useRef(null);
+  const memberNamesRef = useRef({});
 
   const {
     localStreamRef,
@@ -66,8 +67,14 @@ export default function VideoMeet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const connectToRoom = () => {
+  const connectToRoom = async () => {
     if (!username.trim()) return;
+
+    const stream = await initCamera();
+    if (!stream) {
+      setConnectionError("Camera or microphone could not be started.");
+      return;
+    }
 
     const socket = io(SERVER_URL, {
       transports: ["websocket", "polling"],
@@ -82,11 +89,12 @@ export default function VideoMeet() {
 
     socket.on("connect_error", () => setConnectionError("Unable to reach the meeting server. Check your connection and try again."));
     socket.on("user-joined", (joinedId, clients, displayName, memberNames) => {
+      memberNamesRef.current = memberNames || {};
       handleUserJoined(joinedId, clients, socket, localStreamRef.current, displayName, memberNames);
     });
 
     socket.on("signal", (fromId, payload) => {
-      handleSignal(fromId, payload, socket, localStreamRef.current);
+      handleSignal(fromId, payload, socket, localStreamRef.current, memberNamesRef.current);
     });
 
     socket.on("chat-message", (data, sender, senderId) => {
@@ -141,6 +149,7 @@ export default function VideoMeet() {
       {showChat && (
         <ChatPanel
           messages={messages}
+          onClose={toggleChat}
           onSendMessage={(text) =>
             sendChatMessage(socketRef.current, text, username)
           }

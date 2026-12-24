@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { TextField, Button } from "@mui/material";
 import styles from "../styles/videoComponent.module.css";
 
-export const ChatPanel = ({ messages, onSendMessage }) => {
+export const ChatPanel = ({ messages, onSendMessage, onClose }) => {
   const [inputText, setInputText] = useState("");
 
   const handleSend = () => {
@@ -21,9 +21,10 @@ export const ChatPanel = ({ messages, onSendMessage }) => {
   return (
     <aside className={styles.chatRoom}>
       <div className={styles.chatContainer}>
-        <h2 style={{ margin: "0 0 12px 0", color: "#111827", fontSize: "1.25rem" }}>
-          Chat
-        </h2>
+        <div className={styles.chatHeader}>
+          <h2>Chat</h2>
+          <button className={styles.chatCloseButton} onClick={onClose} aria-label="Close chat">×</button>
+        </div>
         <div className={styles.chattingDisplay}>
           {messages.length === 0 ? (
             <p style={{ color: "#6b7280", textAlign: "center", marginTop: "24px" }}>

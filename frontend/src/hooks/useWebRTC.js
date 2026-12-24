@@ -35,6 +35,18 @@ export const useWebRTC = () => {
       }
     };
 
+    peer.onconnectionstatechange = () => {
+      if (peer.connectionState === "failed") {
+        try {
+          peer.restartIce();
+          peer.createOffer({ iceRestart: true })
+            .then((offer) => peer.setLocalDescription(offer))
+            .then(() => socket?.emit("signal", peerId, JSON.stringify({ sdp: peer.localDescription })))
+            .catch(() => {});
+        } catch {}
+      }
+    };
+
     // Remote Track Handler
     peer.ontrack = (event) => {
       const [remoteStream] = event.streams;
@@ -55,13 +67,16 @@ export const useWebRTC = () => {
   }, []);
 
   const handleSignal = useCallback(
-    async (fromId, payload, socket, localStream) => {
+    async (fromId, payload, socket, localStream, memberNames = {}) => {
       try {
         const signal = JSON.parse(payload);
-        const peer = createPeer(fromId, socket, localStream);
+        const peer = createPeer(fromId, socket, localStream, memberNames[fromId]);
         if (!peer) return;
 
         if (signal.sdp) {
+          if (signal.sdp.type === "offer" && peer.signalingState !== "stable") {
+            await peer.setLocalDescription({ type: "rollback" });
+          }
           await peer.setRemoteDescription(new RTCSessionDescription(signal.sdp));
 
           // Process any buffered ICE candidates for this peer

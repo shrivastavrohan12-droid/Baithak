@@ -54,6 +54,9 @@ export const useMediaControls = () => {
   });
 
   const initCamera = useCallback(async () => {
+    if (localStreamRef.current?.getTracks().some((track) => track.readyState === "live")) {
+      return localStreamRef.current;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: true,

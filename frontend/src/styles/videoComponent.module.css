@@ -1,16 +1,19 @@
 .meetVideoContainer {
     position: relative;
     min-height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
     background: rgb(1, 4, 48);
     color: white;
 }
 
 .lobby {
     min-height: 100vh;
+    min-height: 100dvh;
     display: grid;
     place-content: center;
     gap: 16px;
-    padding: 24px;
+    padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
 }
 
 .lobby video {
@@ -19,11 +22,8 @@
 }
 
 .meetUserVideo {
-    position: absolute;
-    bottom: 80px;
-    left: 16px;
-    width: 180px;
-    height: 120px;
+    width: 100%;
+    height: 100%;
     border-radius: 10px;
     object-fit: cover;
     z-index: 5;
@@ -31,10 +31,19 @@
     border: 2px solid rgba(255, 255, 255, 0.2);
 }
 
+.localVideoWrapper {
+    position: absolute;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    width: 180px;
+    height: 120px;
+    z-index: 5;
+}
+
 .buttonContainers {
     position: absolute;
     width: 100%;
-    bottom: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
     text-align: center;
     z-index: 2;
 }
@@ -47,14 +56,16 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    padding: 10px;
+    height: 100%;
+    overflow: auto;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 96px max(10px, env(safe-area-inset-left));
     gap: 16px;
 }
 
 .videoTileWrapper {
     position: relative;
-    width: min(40vw, 560px);
-    min-width: 280px;
+    width: min(46vw, 560px);
+    min-width: min(280px, 100%);
     aspect-ratio: 16 / 9;
     background: #000;
     border-radius: 10px;
@@ -103,7 +114,7 @@
 
 .chatRoom {
     position: absolute;
-    height: 90vh;
+    height: min(90dvh, 90vh);
     right: 0;
     top: 5vh;
     background: #ffffff;
@@ -114,6 +125,11 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     z-index: 10;
 }
+
+.chatHeader { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.chatHeader h2 { margin: 0; color: #111827; font-size: 1.25rem; }
+.chatCloseButton { border: 0; background: transparent; color: #374151; cursor: pointer; font-size: 2rem; line-height: 1; padding: 0 4px; }
+.playButton { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); z-index: 3; border: 0; border-radius: 6px; background: rgba(0,0,0,.75); color: white; padding: 10px 14px; }
 
 .chatContainer {
     position: relative;
@@ -136,14 +152,28 @@
 }
 
 @media (max-width: 600px) {
-    .meetUserVideo {
+    .meetVideoContainer { padding-bottom: env(safe-area-inset-bottom); }
+    .localVideoWrapper {
         width: 120px;
         height: 80px;
-        bottom: 70px;
+        bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+    .meetUserVideo {
+        width: 100%;
+        height: 100%;
     }
 
     .videoTileWrapper {
-        width: 92vw;
+        width: 100%;
         min-width: 0;
     }
+    .chatRoom {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100dvh;
+        border-radius: 0;
+        padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+    .chattingDisplay { height: calc(100% - 100px); }
 }
