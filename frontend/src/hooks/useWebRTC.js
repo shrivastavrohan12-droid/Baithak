@@ -1,11 +1,26 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 
-const turnUrl = process.env.REACT_APP_TURN_URL;
-const PEER_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...(turnUrl ? [{ urls: turnUrl, username: process.env.REACT_APP_TURN_USERNAME, credential: process.env.REACT_APP_TURN_CREDENTIAL }] : [])] };
+const createPeerConfig = (relayOnly) => {
+  const turnServers = (process.env.REACT_APP_TURN_URL || "")
+    .split(",")
+    .map((url) => url.trim())
+    .filter(Boolean)
+    .map((urls) => ({
+      urls,
+      username: process.env.REACT_APP_TURN_USERNAME,
+      credential: process.env.REACT_APP_TURN_CREDENTIAL,
+    }));
 
-export const useWebRTC = (debugEnabled = false) => {
+  return {
+    iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...turnServers],
+    ...(relayOnly ? { iceTransportPolicy: "relay" } : {}),
+  };
+};
+
+export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
   const peersRef = useRef({});
   const iceCandidatesQueueRef = useRef({});
+  const disconnectTimersRef = useRef({});
   const [videos, setVideos] = useState([]);
   const [debugPeers, setDebugPeers] = useState({});
 
@@ -42,12 +57,26 @@ export const useWebRTC = (debugEnabled = false) => {
     return () => clearInterval(interval);
   }, [debugEnabled, updateDebugPeer]);
 
+  const restartIce = useCallback(async (peerId, peer, socket) => {
+    // The lower socket id owns recovery, so both sides never send restart offers.
+    if (!socket?.id || socket.id > peerId || peer.__iceRestarted || peer.signalingState !== "stable") return;
+    peer.__iceRestarted = true;
+    try {
+      peer.restartIce();
+      const offer = await peer.createOffer({ iceRestart: true });
+      await peer.setLocalDescription(offer);
+      socket.emit("signal", peerId, JSON.stringify({ sdp: peer.localDescription }));
+    } catch {
+      peer.__iceRestarted = false;
+    }
+  }, []);
+
   const createPeer = useCallback((peerId, socket, localStream, displayName = "Participant") => {
     if (!peerId || peerId === socket?.id || peersRef.current[peerId]) {
       return peersRef.current[peerId];
     }
 
-    const peer = new RTCPeerConnection(PEER_CONFIG);
+    const peer = new RTCPeerConnection(createPeerConfig(relayOnly));
     peersRef.current[peerId] = peer;
     iceCandidatesQueueRef.current[peerId] = [];
 
@@ -72,13 +101,18 @@ export const useWebRTC = (debugEnabled = false) => {
     peer.onconnectionstatechange = () => {
       updateDebugPeer(peerId, { connectionState: peer.connectionState, iceConnectionState: peer.iceConnectionState });
       if (peer.connectionState === "failed") {
-        try {
-          peer.restartIce();
-          peer.createOffer({ iceRestart: true })
-            .then((offer) => peer.setLocalDescription(offer))
-            .then(() => socket?.emit("signal", peerId, JSON.stringify({ sdp: peer.localDescription })))
-            .catch(() => {});
-        } catch {}
+        clearTimeout(disconnectTimersRef.current[peerId]);
+        restartIce(peerId, peer, socket);
+      } else if (peer.connectionState === "disconnected") {
+        if (!disconnectTimersRef.current[peerId]) {
+          disconnectTimersRef.current[peerId] = setTimeout(() => {
+            delete disconnectTimersRef.current[peerId];
+            if (peer.connectionState === "disconnected") restartIce(peerId, peer, socket);
+          }, 5000);
+        }
+      } else {
+        clearTimeout(disconnectTimersRef.current[peerId]);
+        delete disconnectTimersRef.current[peerId];
       }
     };
 
@@ -113,7 +147,7 @@ export const useWebRTC = (debugEnabled = false) => {
     };
 
     return peer;
-  }, [updateDebugPeer]);
+  }, [relayOnly, restartIce, updateDebugPeer]);
 
   const handleSignal = useCallback(
     async (fromId, payload, socket, localStream, memberNames = {}) => {
@@ -196,6 +230,8 @@ export const useWebRTC = (debugEnabled = false) => {
   );
 
   const handleUserLeft = useCallback((peerId) => {
+    clearTimeout(disconnectTimersRef.current[peerId]);
+    delete disconnectTimersRef.current[peerId];
     if (peersRef.current[peerId]) {
       try {
         peersRef.current[peerId].close();
@@ -229,6 +265,8 @@ export const useWebRTC = (debugEnabled = false) => {
   }, []);
 
   const cleanupPeers = useCallback(() => {
+    Object.values(disconnectTimersRef.current).forEach(clearTimeout);
+    disconnectTimersRef.current = {};
     Object.values(peersRef.current).forEach((peer) => {
       try {
         peer.close();

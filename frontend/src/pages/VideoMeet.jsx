@@ -18,6 +18,7 @@ export default function VideoMeet() {
   const [username, setUsername] = useState("");
   const [connectionError, setConnectionError] = useState("");
   const debugEnabled = new URLSearchParams(window.location.search).get("debug") === "1";
+  const relayOnly = new URLSearchParams(window.location.search).get("relay") === "1";
 
   const socketRef = useRef(null);
   const memberNamesRef = useRef({});
@@ -46,7 +47,7 @@ export default function VideoMeet() {
     handleUserLeft,
     replaceOutgoingVideoTrack,
     cleanupPeers,
-  } = useWebRTC(debugEnabled);
+  } = useWebRTC(debugEnabled, relayOnly);
 
   const {
     messages,

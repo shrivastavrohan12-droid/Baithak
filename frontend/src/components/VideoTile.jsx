@@ -63,11 +63,13 @@ export const VideoTile = ({ stream, isLocal = false, label, className, onDebugSt
         autoPlay
         playsInline
         muted={false}
+        onPause={() => setNeedsPlay(true)}
+        onPlaying={() => setNeedsPlay(false)}
       />
       <div className={styles.videoLabel}>
         {tileLabel}
       </div>
-      {needsPlay && <button className={styles.playButton} onClick={play}>Tap to play</button>}
+      {needsPlay && <button className={styles.playButton} onClick={play}>Tap to start video and audio</button>}
     </div>
   );
 };
