@@ -112,6 +112,23 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
+.debugOverlay {
+    position: absolute;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    max-width: min(440px, calc(100% - 16px));
+    max-height: 35dvh;
+    overflow: auto;
+    padding: 8px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+    font: 12px/1.35 monospace;
+    z-index: 30;
+}
+
+.debugPeer { margin-top: 6px; }
+
 .chatRoom {
     position: absolute;
     height: min(90dvh, 90vh);

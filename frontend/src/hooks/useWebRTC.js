@@ -1,12 +1,46 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 
 const turnUrl = process.env.REACT_APP_TURN_URL;
 const PEER_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...(turnUrl ? [{ urls: turnUrl, username: process.env.REACT_APP_TURN_USERNAME, credential: process.env.REACT_APP_TURN_CREDENTIAL }] : [])] };
 
-export const useWebRTC = () => {
+export const useWebRTC = (debugEnabled = false) => {
   const peersRef = useRef({});
   const iceCandidatesQueueRef = useRef({});
   const [videos, setVideos] = useState([]);
+  const [debugPeers, setDebugPeers] = useState({});
+
+  const updateDebugPeer = useCallback((peerId, values) => {
+    if (!debugEnabled) return;
+    setDebugPeers((previous) => ({
+      ...previous,
+      [peerId]: { ...previous[peerId], ...values },
+    }));
+  }, [debugEnabled]);
+
+  useEffect(() => {
+    if (!debugEnabled) return undefined;
+    const interval = setInterval(async () => {
+      await Promise.all(Object.entries(peersRef.current).map(async ([peerId, peer]) => {
+        try {
+          const stats = await peer.getStats();
+          const reports = new Map();
+          stats.forEach((report) => reports.set(report.id, report));
+          const inbound = [...reports.values()].find((report) => report.type === "inbound-rtp" && report.kind === "video");
+          const transport = [...reports.values()].find((report) => report.type === "transport" && report.selectedCandidatePairId);
+          const pair = reports.get(transport?.selectedCandidatePairId) || [...reports.values()].find((report) => report.type === "candidate-pair" && report.selected);
+          const candidate = reports.get(pair?.localCandidateId);
+          updateDebugPeer(peerId, {
+            connectionState: peer.connectionState,
+            iceConnectionState: peer.iceConnectionState,
+            candidateType: candidate?.candidateType || "pending",
+            bytesReceived: inbound?.bytesReceived ?? 0,
+            framesDecoded: inbound?.framesDecoded ?? 0,
+          });
+        } catch {}
+      }));
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [debugEnabled, updateDebugPeer]);
 
   const createPeer = useCallback((peerId, socket, localStream, displayName = "Participant") => {
     if (!peerId || peerId === socket?.id || peersRef.current[peerId]) {
@@ -36,6 +70,7 @@ export const useWebRTC = () => {
     };
 
     peer.onconnectionstatechange = () => {
+      updateDebugPeer(peerId, { connectionState: peer.connectionState, iceConnectionState: peer.iceConnectionState });
       if (peer.connectionState === "failed") {
         try {
           peer.restartIce();
@@ -47,10 +82,24 @@ export const useWebRTC = () => {
       }
     };
 
+    peer.oniceconnectionstatechange = () => {
+      updateDebugPeer(peerId, { connectionState: peer.connectionState, iceConnectionState: peer.iceConnectionState });
+    };
+
     // Remote Track Handler
     peer.ontrack = (event) => {
       const [remoteStream] = event.streams;
       if (!remoteStream) return;
+
+      const track = event.track;
+      const updateTrackState = () => updateDebugPeer(peerId, {
+        trackMuted: track.muted,
+        trackEnded: track.readyState === "ended",
+      });
+      track.onmute = updateTrackState;
+      track.onunmute = updateTrackState;
+      track.onended = updateTrackState;
+      updateTrackState();
 
       setVideos((prev) => {
         const existing = prev.find((v) => v.socketId === peerId);
@@ -64,7 +113,7 @@ export const useWebRTC = () => {
     };
 
     return peer;
-  }, []);
+  }, [updateDebugPeer]);
 
   const handleSignal = useCallback(
     async (fromId, payload, socket, localStream, memberNames = {}) => {
@@ -154,6 +203,10 @@ export const useWebRTC = () => {
       delete peersRef.current[peerId];
     }
     delete iceCandidatesQueueRef.current[peerId];
+    setDebugPeers((previous) => {
+      const { [peerId]: _removed, ...remaining } = previous;
+      return remaining;
+    });
     setVideos((prev) => prev.filter((v) => v.socketId !== peerId));
   }, []);
 
@@ -184,10 +237,13 @@ export const useWebRTC = () => {
     peersRef.current = {};
     iceCandidatesQueueRef.current = {};
     setVideos([]);
+    setDebugPeers({});
   }, []);
 
   return {
     videos,
+    debugPeers,
+    updateDebugPeer,
     peersRef,
     createPeer,
     handleSignal,

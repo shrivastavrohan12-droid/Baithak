@@ -17,6 +17,7 @@ export default function VideoMeet() {
   const [inLobby, setInLobby] = useState(true);
   const [username, setUsername] = useState("");
   const [connectionError, setConnectionError] = useState("");
+  const debugEnabled = new URLSearchParams(window.location.search).get("debug") === "1";
 
   const socketRef = useRef(null);
   const memberNamesRef = useRef({});
@@ -38,12 +39,14 @@ export default function VideoMeet() {
 
   const {
     videos,
+    debugPeers,
+    updateDebugPeer,
     handleSignal,
     handleUserJoined,
     handleUserLeft,
     replaceOutgoingVideoTrack,
     cleanupPeers,
-  } = useWebRTC();
+  } = useWebRTC(debugEnabled);
 
   const {
     messages,
@@ -145,6 +148,18 @@ export default function VideoMeet() {
         </div>
       )}
       {connectionError && <div className={styles.cameraWarningBanner}>{connectionError}</div>}
+      {debugEnabled && (
+        <div className={styles.debugOverlay} aria-live="polite">
+          <strong>WebRTC debug</strong>
+          {Object.entries(debugPeers).length === 0 ? <div>Waiting for peer…</div> : Object.entries(debugPeers).map(([peerId, info]) => (
+            <div key={peerId} className={styles.debugPeer}>
+              <div>{peerId.slice(0, 6)} · {info.connectionState || "new"} / {info.iceConnectionState || "new"} · {info.candidateType || "pending"}</div>
+              <div>bytes {info.bytesReceived ?? 0} · frames {info.framesDecoded ?? 0} · paused {String(info.videoPaused ?? true)} · ready {info.videoReadyState ?? 0}</div>
+              <div>track muted {String(info.trackMuted ?? false)} · ended {String(info.trackEnded ?? false)}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {showChat && (
         <ChatPanel
@@ -185,6 +200,7 @@ export default function VideoMeet() {
             stream={item.stream}
             isLocal={false}
             label={item.displayName || "Participant"}
+            onDebugState={debugEnabled ? (state) => updateDebugPeer(item.socketId, state) : undefined}
           />
         ))}
       </div>
