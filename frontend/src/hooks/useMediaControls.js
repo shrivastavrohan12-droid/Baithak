@@ -41,6 +41,7 @@ const createFallbackVideoTrack = (label = "Camera in use / unavailable") => {
 export const useMediaControls = () => {
   const localStreamRef = useRef(null);
   const screenStreamRef = useRef(null);
+  const cameraRequestRef = useRef(null);
   const [video, setVideo] = useState(true);
   const [audio, setAudio] = useState(true);
   const [screen, setScreen] = useState(false);
@@ -57,51 +58,57 @@ export const useMediaControls = () => {
     if (localStreamRef.current?.getTracks().some((track) => track.readyState === "live")) {
       return localStreamRef.current;
     }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: true,
-      });
-      localStreamRef.current = stream;
-      setDevicesAvailable({ video: true, audio: true });
-      setMediaError("");
-      setVideo(true);
-      setAudio(true);
-      return stream;
-    } catch (err) {
-      console.warn("getUserMedia error:", err.name, err.message);
-      let errMsg = "Camera unavailable or in use by another app";
-      if (err.name === "NotAllowedError") {
-        errMsg = "Camera permission was denied";
-      } else if (err.name === "NotFoundError") {
-        errMsg = "No camera or microphone device found";
-      }
-      setMediaError(errMsg);
-
-      // Graceful fallback: attempt audio-only if video is locked or failed
-      let audioTrack = null;
+    if (cameraRequestRef.current) return cameraRequestRef.current;
+    cameraRequestRef.current = (async () => {
       try {
-        const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        audioTrack = audioStream.getAudioTracks()[0];
-        setDevicesAvailable({ video: false, audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: true,
+        });
+        localStreamRef.current = stream;
+        setDevicesAvailable({ video: true, audio: true });
+        setMediaError("");
+        setVideo(true);
         setAudio(true);
-      } catch (audioErr) {
-        console.warn("getUserMedia (audio) error:", audioErr.name, audioErr.message);
-        setDevicesAvailable({ video: false, audio: false });
-        setAudio(false);
+        return stream;
+      } catch (err) {
+        console.warn("getUserMedia error:", err.name, err.message);
+        let errMsg = "Camera unavailable or in use by another app";
+        if (err.name === "NotAllowedError") {
+          errMsg = "Camera permission was denied";
+        } else if (err.name === "NotFoundError") {
+          errMsg = "No camera or microphone device found";
+        }
+        setMediaError(errMsg);
+
+        // Graceful fallback: attempt audio-only if video is locked or failed
+        let audioTrack = null;
+        try {
+          const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioTrack = audioStream.getAudioTracks()[0];
+          setDevicesAvailable({ video: false, audio: true });
+          setAudio(true);
+        } catch (audioErr) {
+          console.warn("getUserMedia (audio) error:", audioErr.name, audioErr.message);
+          setDevicesAvailable({ video: false, audio: false });
+          setAudio(false);
+        }
+
+        // Generate fallback video track so WebRTC negotiation and screen share swapping always succeed
+        const fallbackVideoTrack = createFallbackVideoTrack(errMsg);
+        const tracks = [];
+        if (fallbackVideoTrack) tracks.push(fallbackVideoTrack);
+        if (audioTrack) tracks.push(audioTrack);
+
+        const fallbackStream = new MediaStream(tracks);
+        localStreamRef.current = fallbackStream;
+        setVideo(false);
+        return fallbackStream;
+      } finally {
+        cameraRequestRef.current = null;
       }
-
-      // Generate fallback video track so WebRTC negotiation and screen share swapping always succeed
-      const fallbackVideoTrack = createFallbackVideoTrack(errMsg);
-      const tracks = [];
-      if (fallbackVideoTrack) tracks.push(fallbackVideoTrack);
-      if (audioTrack) tracks.push(audioTrack);
-
-      const fallbackStream = new MediaStream(tracks);
-      localStreamRef.current = fallbackStream;
-      setVideo(false);
-      return fallbackStream;
-    }
+    })();
+    return cameraRequestRef.current;
   }, []);
 
   const toggleVideo = useCallback(() => {

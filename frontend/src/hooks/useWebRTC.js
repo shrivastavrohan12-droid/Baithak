@@ -21,6 +21,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
   const peersRef = useRef({});
   const iceCandidatesQueueRef = useRef({});
   const disconnectTimersRef = useRef({});
+  const remoteStreamsRef = useRef({});
   const [videos, setVideos] = useState([]);
   const [debugPeers, setDebugPeers] = useState({});
 
@@ -122,10 +123,16 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
 
     // Remote Track Handler
     peer.ontrack = (event) => {
-      const [remoteStream] = event.streams;
-      if (!remoteStream) return;
-
       const track = event.track;
+      // Some browsers provide no stream in RTCTrackEvent; do not discard that media.
+      let remoteStream = event.streams[0] || remoteStreamsRef.current[peerId];
+      if (!remoteStream) {
+        remoteStream = new MediaStream();
+        remoteStreamsRef.current[peerId] = remoteStream;
+      }
+      if (!remoteStream.getTracks().some((existingTrack) => existingTrack.id === track.id)) {
+        remoteStream.addTrack(track);
+      }
       const updateTrackState = () => updateDebugPeer(peerId, {
         trackMuted: track.muted,
         trackEnded: track.readyState === "ended",
@@ -239,6 +246,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
       delete peersRef.current[peerId];
     }
     delete iceCandidatesQueueRef.current[peerId];
+    delete remoteStreamsRef.current[peerId];
     setDebugPeers((previous) => {
       const { [peerId]: _removed, ...remaining } = previous;
       return remaining;
@@ -274,6 +282,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
     });
     peersRef.current = {};
     iceCandidatesQueueRef.current = {};
+    remoteStreamsRef.current = {};
     setVideos([]);
     setDebugPeers({});
   }, []);
