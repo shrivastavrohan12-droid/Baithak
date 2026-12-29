@@ -34,7 +34,7 @@ function HomeComponent() {
     <>
       <nav className="navBar">
         <div className="homeNavActions">
-          <h2>Zoom Video Call</h2>
+          <h2>Baithak</h2>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>

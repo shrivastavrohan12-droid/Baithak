@@ -1,6 +1,6 @@
-# Zoom Video Conferencing
+# Baithak
 
-A full-stack, real-time video conferencing web application built with **React**, **Node.js/Express**, **Socket.IO**, **WebRTC**, and **MongoDB**.
+Baithak is a full-stack, real-time video conferencing web application built with **React**, **Node.js/Express**, **Socket.IO**, **WebRTC**, and **MongoDB**.
 
 ---
 

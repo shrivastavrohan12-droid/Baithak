@@ -22,7 +22,12 @@ export const getTurnEnvStatus = () => {
   const credential = cleanEnvValue(process.env.REACT_APP_TURN_CREDENTIAL || "");
   const urls = rawUrl
     .split(",")
-    .map((url) => url.trim().replace(/^['"]+|['"]+$/g, "").trim())
+    .map((url) =>
+      url
+        .trim()
+        .replace(/^['"]+|['"]+$/g, "")
+        .trim(),
+    )
     .filter(Boolean);
 
   return {
@@ -82,7 +87,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
         [peerId]: { ...previous[peerId], ...values },
       }));
     },
-    [debugEnabled]
+    [debugEnabled],
   );
 
   const updatePeerVideo = useCallback((peerId, updates) => {
@@ -90,7 +95,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
       const existing = prev.find((v) => v.socketId === peerId);
       if (existing) {
         return prev.map((v) =>
-          v.socketId === peerId ? { ...v, ...updates } : v
+          v.socketId === peerId ? { ...v, ...updates } : v,
         );
       }
       return [
@@ -130,7 +135,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
       }
       return peerMetaRef.current[peerId];
     },
-    [relayOnly]
+    [relayOnly],
   );
 
   useEffect(() => {
@@ -144,27 +149,27 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
             stats.forEach((report) => reports.set(report.id, report));
             const inboundVideo = [...reports.values()].find(
               (report) =>
-                report.type === "inbound-rtp" && report.kind === "video"
+                report.type === "inbound-rtp" && report.kind === "video",
             );
             const inboundAudio = [...reports.values()].find(
               (report) =>
-                report.type === "inbound-rtp" && report.kind === "audio"
+                report.type === "inbound-rtp" && report.kind === "audio",
             );
             const transport = [...reports.values()].find(
               (report) =>
-                report.type === "transport" && report.selectedCandidatePairId
+                report.type === "transport" && report.selectedCandidatePairId,
             );
             const pair =
               reports.get(transport?.selectedCandidatePairId) ||
               [...reports.values()].find(
-                (report) => report.type === "candidate-pair" && report.selected
+                (report) => report.type === "candidate-pair" && report.selected,
               );
             const candidate = reports.get(pair?.localCandidateId);
             const meta = peerMetaRef.current[peerId];
             const statsHasRelay = [...reports.values()].some(
               (report) =>
                 report.type === "local-candidate" &&
-                report.candidateType === "relay"
+                report.candidateType === "relay",
             );
             if (statsHasRelay && meta && !meta.relayGathered) {
               meta.relayGathered = true;
@@ -182,7 +187,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
               restartCount: meta?.restartCount ?? 0,
             });
           } catch {}
-        })
+        }),
       );
     }, 2000);
     return () => clearInterval(interval);
@@ -206,14 +211,20 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
       iceCandidatesQueueRef.current[peerId] = [];
       delete remoteStreamsRef.current[peerId];
     },
-    [clearPeerTimers]
+    [clearPeerTimers],
   );
 
   const sendOfferRef = useRef(null);
   const recoverPeerRef = useRef(null);
 
   const createPeer = useCallback(
-    (peerId, socket, localStream, displayName = "Participant", options = {}) => {
+    (
+      peerId,
+      socket,
+      localStream,
+      displayName = "Participant",
+      options = {},
+    ) => {
       if (!peerId || peerId === socket?.id) return undefined;
       if (!options.force && peersRef.current[peerId]) {
         const meta = getOrCreateMeta(peerId, displayName);
@@ -289,7 +300,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
           socket.emit(
             "signal",
             peerId,
-            JSON.stringify({ ice: candidate, generation })
+            JSON.stringify({ ice: candidate, generation }),
           );
         }
       };
@@ -428,7 +439,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
       getOrCreateMeta,
       updateDebugPeer,
       updatePeerVideo,
-    ]
+    ],
   );
 
   const sendOffer = useCallback(
@@ -444,13 +455,13 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
           peer.restartIce?.();
         }
         const offer = await peer.createOffer(
-          options.iceRestart ? { iceRestart: true } : undefined
+          options.iceRestart ? { iceRestart: true } : undefined,
         );
         await peer.setLocalDescription(offer);
         socket.emit(
           "signal",
           peerId,
-          JSON.stringify({ sdp: peer.localDescription, generation })
+          JSON.stringify({ sdp: peer.localDescription, generation }),
         );
       } catch (err) {
         console.warn("Offer creation error:", err.message);
@@ -459,7 +470,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
         }
       }
     },
-    [getOrCreateMeta]
+    [getOrCreateMeta],
   );
 
   sendOfferRef.current = sendOffer;
@@ -485,12 +496,15 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
         socket.emit(
           "signal",
           peerId,
-          JSON.stringify({ control: "relay-fallback", generation: nextGeneration })
+          JSON.stringify({
+            control: "relay-fallback",
+            generation: nextGeneration,
+          }),
         );
         sendOfferRef.current?.(peerId, peer, socket);
       }
     },
-    [createPeer, getOrCreateMeta]
+    [createPeer, getOrCreateMeta],
   );
 
   const recoverPeer = useCallback(
@@ -539,7 +553,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
       sendOffer,
       updateDebugPeer,
       updatePeerVideo,
-    ]
+    ],
   );
 
   recoverPeerRef.current = recoverPeer;
@@ -553,7 +567,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
         socket.emit(
           "signal",
           peerId,
-          JSON.stringify({ control: "retry-request" })
+          JSON.stringify({ control: "retry-request" }),
         );
         return;
       }
@@ -563,7 +577,11 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
       meta.recoveryInFlight = false;
       meta.sawAttemptChange = false;
 
-      if (meta.restartCount >= MAX_ICE_RESTARTS && !meta.relayMode && turnStatusRef.current.hasTurn) {
+      if (
+        meta.restartCount >= MAX_ICE_RESTARTS &&
+        !meta.relayMode &&
+        turnStatusRef.current.hasTurn
+      ) {
         rebuildInRelayMode(peerId, socket, localStream, true);
         return;
       }
@@ -586,7 +604,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
           control: "rebuild",
           relayMode: meta.relayMode,
           generation: nextGeneration,
-        })
+        }),
       );
       sendOffer(peerId, peer, socket);
     },
@@ -597,7 +615,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
       rebuildInRelayMode,
       sendOffer,
       updatePeerVideo,
-    ]
+    ],
   );
 
   const handleSignal = useCallback(
@@ -653,7 +671,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
           fromId,
           socket,
           localStream,
-          memberNames[fromId]
+          memberNames[fromId],
         );
         if (!peer) return;
 
@@ -662,12 +680,14 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
             if (peer.signalingState !== "stable") {
               await peer.setLocalDescription({ type: "rollback" });
             }
-            if (meta.relayMode || meta.restartCount > 0) {
+            if (meta.relayMode && !turnStatusRef.current.hasTurn) {
+              updatePeerVideo(fromId, { status: "Failed" });
+            } else if (meta.relayMode || meta.restartCount > 0) {
               updatePeerVideo(fromId, { status: "Reconnecting" });
             }
           }
           await peer.setRemoteDescription(
-            new RTCSessionDescription(signal.sdp)
+            new RTCSessionDescription(signal.sdp),
           );
 
           // Process any buffered ICE candidates for this peer
@@ -686,7 +706,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
               JSON.stringify({
                 sdp: peer.localDescription,
                 generation: meta.generation,
-              })
+              }),
             );
           }
         }
@@ -706,7 +726,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
         console.warn("Signal processing warning:", err.message);
       }
     },
-    [createPeer, getOrCreateMeta, retryPeer, updatePeerVideo]
+    [createPeer, getOrCreateMeta, retryPeer, updatePeerVideo],
   );
 
   const handleUserJoined = useCallback(
@@ -716,7 +736,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
       socket,
       localStream,
       _displayName,
-      memberNames = {}
+      memberNames = {},
     ) => {
       clients.forEach((clientId) => {
         if (clientId !== socket?.id) {
@@ -732,7 +752,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
         }
       }
     },
-    [createPeer, sendOffer]
+    [createPeer, sendOffer],
   );
 
   const handleUserLeft = useCallback(
@@ -745,7 +765,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
       });
       setVideos((prev) => prev.filter((v) => v.socketId !== peerId));
     },
-    [closePeerOnly]
+    [closePeerOnly],
   );
 
   const replaceOutgoingVideoTrack = useCallback(async (newTrack) => {
@@ -762,7 +782,7 @@ export const useWebRTC = (debugEnabled = false, relayOnly = false) => {
         } catch (err) {
           console.warn("Track replace error:", err.message);
         }
-      })
+      }),
     );
   }, []);
 
