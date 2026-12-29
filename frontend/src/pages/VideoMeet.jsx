@@ -41,10 +41,12 @@ export default function VideoMeet() {
   const {
     videos,
     debugPeers,
+    turnEnvStatus,
     updateDebugPeer,
     handleSignal,
     handleUserJoined,
     handleUserLeft,
+    retryPeer,
     replaceOutgoingVideoTrack,
     cleanupPeers,
   } = useWebRTC(debugEnabled, relayOnly);
@@ -152,10 +154,14 @@ export default function VideoMeet() {
       {debugEnabled && (
         <div className={styles.debugOverlay} aria-live="polite">
           <strong>WebRTC debug</strong>
+          <div>
+            TURN in build: url {turnEnvStatus.hasUrl ? "yes" : "no"} · user {turnEnvStatus.hasUsername ? "yes" : "no"} · cred {turnEnvStatus.hasCredential ? "yes" : "no"}
+          </div>
           {Object.entries(debugPeers).length === 0 ? <div>Waiting for peer…</div> : Object.entries(debugPeers).map(([peerId, info]) => (
             <div key={peerId} className={styles.debugPeer}>
-              <div>{peerId.slice(0, 6)} · {info.connectionState || "new"} / {info.iceConnectionState || "new"} · {info.candidateType || "pending"}</div>
-              <div>bytes {info.bytesReceived ?? 0} · frames {info.framesDecoded ?? 0} · paused {String(info.videoPaused ?? true)} · ready {info.videoReadyState ?? 0}</div>
+              <div>{peerId.slice(0, 6)} · {info.connectionState || "new"} / {info.iceConnectionState || "new"} · {info.candidateType || "pending"} ({info.relayMode ? "relay" : "direct"}, restarts {info.restartCount ?? 0}/3)</div>
+              <div>relay gathered: {info.relayGathered ? "yes" : "no"} · ice errors: {info.iceErrorCodes?.length ? info.iceErrorCodes.join(", ") : "none"}</div>
+              <div>video {info.bytesReceived ?? 0}B · frames {info.framesDecoded ?? 0} · audio {info.audioBytesReceived ?? 0}B · paused {String(info.videoPaused ?? true)} · ready {info.videoReadyState ?? 0}</div>
               <div>track muted {String(info.trackMuted ?? false)} · ended {String(info.trackEnded ?? false)}</div>
             </div>
           ))}
@@ -201,6 +207,8 @@ export default function VideoMeet() {
             stream={item.stream}
             isLocal={false}
             label={item.displayName || "Participant"}
+            status={item.status || "Connecting"}
+            onRetry={() => retryPeer(item.socketId, socketRef.current, localStreamRef.current)}
             onDebugState={debugEnabled ? (state) => updateDebugPeer(item.socketId, state) : undefined}
           />
         ))}
